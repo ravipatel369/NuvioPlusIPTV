@@ -393,7 +393,11 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         // Gradle gives tests 512 MB, which the whole suite runs out of partway through.
-        unitTests.all { it.maxHeapSize = "2g" }
+        // Two test processes side by side, each with that limit.
+        unitTests.all {
+            it.maxHeapSize = "2g"
+            it.maxParallelForks = 2
+        }
     }
 }
 
