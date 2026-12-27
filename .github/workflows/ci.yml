@@ -25,9 +25,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      # Caches the Gradle user home and the build cache (org.gradle.caching in gradle.properties),
-      # so unchanged modules and native outputs are restored instead of rebuilt.
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      # Caches Gradle's downloads, wrapper and build cache (org.gradle.caching in gradle.properties).
+      # actions/cache is GitHub's own action, so the Actions allow-list still permits it.
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - name: CMake
         run: |
           if [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
