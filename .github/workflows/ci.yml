@@ -1,0 +1,65 @@
+name: CI
+on:
+  pull_request:
+    branches: [dev, main]
+  # A run on dev leaves a cache that every new pull request can start from.
+  push:
+    branches: [dev]
+  workflow_dispatch:
+permissions:
+  contents: read
+# A new push to a PR cancels the run it supersedes instead of queueing behind it.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.27.3"
+          cache-dependency-path: vpn-android/native/go.sum
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Gradle's downloads, wrapper and build cache (org.gradle.caching in gradle.properties).
+      # Restored and saved in separate steps, so a failed or cancelled run still leaves its work behind.
+      - id: gradle-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/libs.versions.toml') }}-
+            gradle-${{ runner.os }}-
+      - name: CMake
+        run: |
+          if [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.22.1"
+          fi
+      # Pull requests only run the tests, which compiles the app without packaging an APK.
+      - name: Test
+        if: github.event_name == 'pull_request'
+        run: ./gradlew :app:testFullDebugUnitTest --stacktrace -PvpnAbis=arm64-v8a,armeabi-v7a
+      - name: Build and test
+        if: github.event_name != 'pull_request'
+        run: ./gradlew :app:assembleFullDebug :app:testFullDebugUnitTest --stacktrace -PvpnAbis=arm64-v8a,armeabi-v7a
+      - name: Stop Gradle before saving its cache
+        if: always()
+        run: ./gradlew --stop || true
+      - name: Save the Gradle cache
+        if: always() && steps.gradle-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
