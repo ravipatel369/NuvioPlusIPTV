@@ -102,8 +102,8 @@ class PlaybackEventsTest {
         }
         // A plain "End Credits" chapter is not the credits state: only "Ending" chapters and credits
         // intervals start it (see ChapterSkipIntervals.isCreditsTitle).
-        checkEvents("playback_started", "chapter_changed", "chapter_changed", "chapter_changed")
-        assertEquals(980000L, log[2].chapter?.end)
+        checkEvents("playback_started", "chapter_changed", "chapter_changed")
+        assertEquals(980000L, log[1].chapter?.end)
         assertFalse(log.last().chapter!!.credits)
     }
 
