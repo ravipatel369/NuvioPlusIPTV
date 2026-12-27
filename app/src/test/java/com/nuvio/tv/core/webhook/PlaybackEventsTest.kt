@@ -100,7 +100,9 @@ class PlaybackEventsTest {
         for (ms in listOf(0L, 419999, 420000, 420001, 980000)) {
             events.update(on, movie, true, false, ms, 1000000, chapters)
         }
-        checkEvents("playback_started", "chapter_changed", "credits_started", "chapter_changed")
+        // A plain "End Credits" chapter is not the credits state: only "Ending" chapters and credits
+        // intervals start it (see ChapterSkipIntervals.isCreditsTitle).
+        checkEvents("playback_started", "chapter_changed", "chapter_changed", "chapter_changed")
         assertEquals(980000L, log[2].chapter?.end)
         assertFalse(log.last().chapter!!.credits)
     }
