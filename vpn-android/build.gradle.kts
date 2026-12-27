@@ -10,12 +10,18 @@ if (rootProject.name == "nuvio-vpn-android") {
     layout.buildDirectory.set(layout.projectDirectory.dir("build/standalone"))
 }
 
+val vpnAbis = (providers.gradleProperty("vpnAbis").orNull ?: "arm64-v8a,armeabi-v7a,x86_64,x86")
+    .split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
 android {
     namespace = "com.nuvio.vpn.android"
     compileSdk = 36
     ndkVersion = "29.0.14206865"
     defaultConfig {
         minSdk = 24
+        // CI sets -PvpnAbis=arm64-v8a,armeabi-v7a: the debug APK only ships the ARM ABIs, so building
+        // the x86 variants of the Go and OpenVPN code there is wasted time. Default is every ABI.
+        ndk.abiFilters += vpnAbis
         externalNativeBuild.cmake.arguments("-DANDROID_STL=c++_static")
         externalNativeBuild.cmake.targets("nuvio-openvpn", "nuvio-openvpn2", "nuvio-openvpn2-engine")
         consumerProguardFiles("consumer-rules.pro")
@@ -60,7 +66,7 @@ val vpnNativeTasks = listOf(
     Triple("armeabi-v7a", "arm", "armv7a-linux-androideabi"),
     Triple("x86_64", "amd64", "x86_64-linux-android"),
     Triple("x86", "386", "i686-linux-android")
-).map { (abi, goArch, compiler) ->
+).filter { (abi, _, _) -> abi in vpnAbis }.map { (abi, goArch, compiler) ->
     val nativeOutput = layout.buildDirectory.file("http-tunnel/jniLibs/$abi/libnuvio-http-vpn.so")
     tasks.register<Exec>("compileHttpTunnel${goArch.replaceFirstChar { it.uppercase() }}") {
         val selectedGo = vpnGo

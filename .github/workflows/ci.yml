@@ -5,6 +5,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A new push to a PR cancels the run it supersedes instead of queueing behind it.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,11 +25,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+      # Caches the Gradle user home and the build cache (org.gradle.caching in gradle.properties),
+      # so unchanged modules and native outputs are restored instead of rebuilt.
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - name: CMake
         run: |
           if [ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]; then
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.22.1"
           fi
       - name: Build and test
-        run: ./gradlew :app:assembleFullDebug :app:testFullDebugUnitTest --stacktrace
+        run: ./gradlew :app:assembleFullDebug :app:testFullDebugUnitTest --stacktrace -PvpnAbis=arm64-v8a,armeabi-v7a
